@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Where Do You Fall? (Lightbox)</title>
+  <!-- PROTOTYPE ONLY: stands in for the Craft site. Tailwind's play CDN applies the
+       same base reset (preflight) the live site uses, so collisions show up here. -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: "Poppins", system-ui, sans-serif; background: #FFFFFF; color: #231F20; }
+    .proto-bar { background: #4E2A84; color: #fff; }
+  </style>
+
+  <!-- ===== Custom <head> code for Craft ===== -->
+  <link rel="stylesheet" href="tech-quadrant.css">
+  <script src="tech-quadrant-data.js" defer></script>
+  <script src="tech-quadrant.js" defer></script>
+  <!-- ======================================== -->
+</head>
+<body>
+  <header class="proto-bar px-6 py-3 text-sm flex flex-wrap gap-x-6 gap-y-1 items-center justify-between"><span><strong>Prototype</strong> for review. Draft copy and design; please don’t share widely.</span><a href="scroll.html" style="color:#fff;text-decoration:underline">Compare: all questions on one page</a></header>
+  <main class="py-10">
+
+    <!-- ===== Custom HTML block for Craft ===== -->
+    <div data-ritc-mount data-ritc-quiz="lightbox" data-share-url="https://alexanderfurnas.github.io/where-do-you-fall-prototype/"></div>
+    <!-- ======================================= -->
+
+  </main>
+  <footer class="proto-bar px-6 py-6 text-sm">Ryan Institute on Complexity, Kellogg School of Management, Northwestern University. Prototype; not the final site.</footer>
+
+  <!-- PROTOTYPE ONLY: ?demo=1,2,...,12 answers through the lightbox (0 = skip) and submits;
+       &stop=N leaves the lightbox open at statement N (0 = intro screen); &card=1 shows the share image. -->
+  <script>
+    window.addEventListener("load", function () {
+      var m = location.search.match(/[?&]demo=([0-9,]+)/);
+      if (!m) return;
+      var v = m[1].split(",").map(Number);
+      var stopM = location.search.match(/[?&]stop=(\d+)/), stop = stopM ? +stopM[1] : null;
+      document.querySelector(".ritc-cta").click();
+      if (/[?&]stop=0\b/.test(location.search)) return;   // &stop=0: leave the intro screen open
+      document.querySelector(".ritc-dlg-start").click();
+      var i = 0;
+      (function step() {
+        if (stop !== null && i >= stop - 1) return;
+        if (i >= 12) {
+          document.querySelector(".ritc-dlg-go").click();
+          if (/[?&]card=1/.test(location.search)) setTimeout(function () {
+            var src = document.querySelector(".ritc-share-preview").src;
+            document.body.innerHTML = '<img src="' + src + '" style="display:block;width:1200px;height:675px">';
+          }, 800);
+          return;
+        }
+        if (v[i] > 0) document.querySelectorAll(".ritc-dlg-opt")[v[i] - 1].click();
+        else document.querySelector(".ritc-dlg-next").click();
+        i++;
+        setTimeout(step, 400);
+      })();
+    });
+  </script>
+</body>
+</html>

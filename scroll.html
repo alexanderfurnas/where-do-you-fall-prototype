@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Where Do You Fall?</title>
+  <!-- PROTOTYPE ONLY: stands in for the Craft site. Tailwind's play CDN applies the
+       same base reset (preflight) the live site uses, so collisions show up here. -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: "Poppins", system-ui, sans-serif; background: #FFFFFF; color: #231F20; }
+    .proto-bar { background: #4E2A84; color: #fff; }
+  </style>
+
+  <!-- ===== Custom <head> code for Craft ===== -->
+  <link rel="stylesheet" href="tech-quadrant.css">
+  <script src="tech-quadrant-data.js" defer></script>
+  <script src="tech-quadrant.js" defer></script>
+  <!-- ======================================== -->
+</head>
+<body>
+  <header class="proto-bar px-6 py-3 text-sm flex flex-wrap gap-x-6 gap-y-1 items-center justify-between"><span><strong>Prototype</strong> for review. Draft copy and design; please don’t share widely.</span><a href="./" style="color:#fff;text-decoration:underline">Compare: one question at a time (pop-up)</a></header>
+  <main class="py-10">
+
+    <!-- ===== Custom HTML block for Craft ===== -->
+    <div data-ritc-mount data-share-url="https://alexanderfurnas.github.io/where-do-you-fall-prototype/"></div>
+    <!-- ======================================= -->
+
+  </main>
+  <footer class="proto-bar px-6 py-6 text-sm">Ryan Institute on Complexity, Kellogg School of Management, Northwestern University. Prototype; not the final site.</footer>
+
+  <!-- PROTOTYPE ONLY: ?demo=1,2,3,4,5,1,5,4,3,2,1,2 pre-fills the 12 answers (burden 1-6, then
+       empowerment 1-6; use 0 to skip one) and submits, for screenshots and QA. -->
+  <script>
+    window.addEventListener("load", function () {
+      var m = location.search.match(/[?&]demo=([0-9,]+)/);
+      if (!m) return;
+      var v = m[1].split(",").map(Number);
+      var fs = document.querySelectorAll(".ritc-item");
+      fs.forEach(function (f, i) {
+        if (v[i] > 0) { var inp = f.querySelectorAll("input")[v[i] - 1]; inp.checked = true; inp.dispatchEvent(new Event("change")); }
+      });
+      document.querySelector(".ritc-quiz").requestSubmit();
+      // ?demo=...&card=1 shows the generated share image at full size
+      if (/[?&]card=1/.test(location.search)) setTimeout(function () {
+        var src = document.querySelector(".ritc-share-preview").src;
+        document.body.innerHTML = '<img src="' + src + '" style="display:block;width:1200px;height:675px">';
+      }, 800);
+    });
+  </script>
+</body>
+</html>
