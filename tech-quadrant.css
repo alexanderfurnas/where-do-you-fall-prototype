@@ -11,7 +11,8 @@
   --ritc-ink: #231F20;
   --ritc-ink-2: #565759;
   --ritc-muted: #6B6E72;   /* 5.1:1 on white, so small grey text stays readable */
-  --ritc-grid: #E7E5EC;
+  --ritc-grid: #E7E5EC;     /* hairlines, dividers, the card edge */
+  --ritc-line: #918E9A;     /* edges of controls you click: 3:1 on white */
   --ritc-surface: #FFFFFF;
   --ritc-surface-2: #F7F6FA;
   /* the four groups; keep in sync with COLORS in tech-quadrant.js */
@@ -21,6 +22,11 @@
   --ritc-less-affected: #8A9099;
   --ritc-conflicted-text: #9A6A06;   /* darker step of the amber for text on white */
   --ritc-less-affected-text: #5F656D;
+  /* three corner sizes: controls, panels and the card, buttons */
+  --ritc-r-sm: 8px;
+  --ritc-r-lg: 12px;
+  --ritc-r-pill: 999px;
+  --ritc-ease: cubic-bezier(.2, .8, .2, 1);
 
   box-sizing: border-box;
   max-width: 1080px;
@@ -37,7 +43,7 @@
 }
 .ritc-root :where(*, *::before, *::after) { box-sizing: border-box; }
 /* :where() keeps these resets at class-level specificity so component rules below win */
-.ritc-root :where(p, ul, h2, h3, fieldset, legend) { margin: 0; padding: 0; }
+.ritc-root :where(p, ul, h1, h2, h3, fieldset, legend), .ritc-dialog :where(h1) { margin: 0; padding: 0; }
 .ritc-root [hidden] { display: none !important; }
 
 /* ---- header ---- */
@@ -49,7 +55,7 @@
 /* ---- chart card ---- */
 .ritc-card {
   display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px;
-  background: var(--ritc-surface); border: 1px solid var(--ritc-grid); border-radius: 12px; padding: 20px;
+  background: var(--ritc-surface); border: 1px solid var(--ritc-grid); border-radius: var(--ritc-r-lg); padding: 20px;
 }
 @container ritc (max-width: 788px) { .ritc-card { grid-template-columns: minmax(0, 1fr); padding: 12px; } }
 .ritc-chart { min-width: 0; }
@@ -125,8 +131,8 @@
 .ritc-legend { display: grid; grid-template-columns: 1fr; gap: 6px; }
 @container ritc (max-width: 788px) { .ritc-legend { grid-template-columns: 1fr 1fr; } }
 .ritc-qbtn {
-  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0;
-  padding: 9px 12px; border: 1px solid var(--ritc-grid); border-radius: 8px; background: var(--ritc-surface);
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0;
+  padding: 9px 12px; border: 1px solid var(--ritc-line); border-radius: var(--ritc-r-sm); background: var(--ritc-surface);
   font: inherit; font-size: 14px; color: var(--ritc-ink); text-align: left; cursor: pointer; line-height: 1.3;
 }
 .ritc-qbtn:hover { background: var(--ritc-surface-2); }
@@ -153,15 +159,16 @@
 .ritc-info-summary { font-weight: 600; margin-bottom: 4px; }
 .ritc-info-about { color: var(--ritc-ink); margin-bottom: 8px; }
 .ritc-info-hint { color: var(--ritc-ink-2); }
+.ritc-info-guide { color: var(--ritc-ink); margin-bottom: 8px; }
 .ritc-info-list { list-style: disc; padding-left: 20px; margin: 6px 0 8px; }
 .ritc-info-list li { margin: 2px 0; }
 .ritc-info-caveat { font-size: 13px; color: var(--ritc-ink-2); margin-bottom: 8px; }
 
-.ritc-share { margin: 12px 0 8px; padding: 12px; background: var(--ritc-surface-2); border-radius: 8px; }
+.ritc-share { margin: 12px 0 8px; padding: 12px; background: var(--ritc-surface-2); border-radius: var(--ritc-r-sm); }
 .ritc-share-title { font-weight: 600; margin-bottom: 8px; }
-.ritc-share-preview { display: block; width: 100%; height: auto; border: 1px solid var(--ritc-grid); border-radius: 6px; background: #FFFFFF; margin-bottom: 10px; }
+.ritc-share-preview { display: block; width: 100%; height: auto; border: 1px solid var(--ritc-grid); border-radius: var(--ritc-r-sm); background: #FFFFFF; margin-bottom: 10px; }
 .ritc-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 8px; }
-.ritc-share-row .ritc-link { font-size: 14px; font-weight: 500; padding: 10px 0; }
+.ritc-share-row .ritc-link { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 500; }
 .ritc-share-note { font-size: 13px; color: var(--ritc-ink); margin-top: 6px; }
 .ritc-share-note:empty { display: none; }
 .ritc-link { color: var(--ritc-purple); text-decoration: underline; text-underline-offset: 2px; }
@@ -170,19 +177,36 @@
 
 /* ---- buttons ---- */
 .ritc-btn {
-  display: inline-flex; align-items: center; justify-content: center; margin: 0;
-  padding: 10px 18px; border-radius: 999px; border: 2px solid var(--ritc-purple);
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; margin: 0;
+  padding: 10px 18px; border-radius: var(--ritc-r-pill); border: 2px solid var(--ritc-purple);
   font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer;
+  transition: background-color 150ms var(--ritc-ease), border-color 150ms var(--ritc-ease);
+}
+/* Buttons answer the pointer: a 1px lift on hover, a press on click. Colour changes stay under
+   reduced motion; the movement does not. */
+@media (prefers-reduced-motion: no-preference) {
+  .ritc-btn, .ritc-qbtn, .ritc-opt, .ritc-dlg-opt, .ritc-dlg-close {
+    transition-property: background-color, border-color, transform; transition-duration: 150ms;
+    transition-timing-function: var(--ritc-ease);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ritc-btn:not(.ritc-btn-link):not(:disabled):hover { transform: translateY(-1px); }
+  }
+  .ritc-btn:not(.ritc-btn-link):not(:disabled):active { transform: translateY(1px) scale(.985); transition-duration: 90ms; }
+  .ritc-btn-link:active, .ritc-qbtn:active, .ritc-opt:active, .ritc-dlg-opt:active, .ritc-dlg-close:active {
+    transform: scale(.985); transition-duration: 90ms;
+  }
 }
 .ritc-btn-primary { background: var(--ritc-purple); color: #FFFFFF; }
 .ritc-btn-primary:hover { background: #3B1F66; border-color: #3B1F66; }
 .ritc-btn-primary:disabled { background: var(--ritc-grid); border-color: var(--ritc-grid); color: var(--ritc-muted); cursor: not-allowed; }
 .ritc-btn-secondary { background: #FFFFFF; color: var(--ritc-purple); }
 .ritc-btn-secondary:hover { background: var(--ritc-purple-tint); }
-.ritc-btn-link { background: none; border: 0; padding: 4px 0; color: var(--ritc-purple); text-decoration: underline; font-weight: 500; }
+.ritc-btn-link { background: none; border: 0; padding: 0; color: var(--ritc-purple); text-decoration: underline; font-weight: 500; }
 
 /* ---- quiz ---- */
-.ritc-quiz { max-width: 820px; }
+.ritc-quiz { max-width: none; }
+.ritc-quiz-lede, .ritc-block-intro, .ritc-item-text { max-width: 75ch; }
 .ritc-h3 { font-size: 24px; font-weight: 700; color: var(--ritc-purple); margin-bottom: 6px; }
 .ritc-quiz-lede { color: var(--ritc-ink-2); margin-bottom: 20px; }
 .ritc-block { margin-bottom: 28px; }
@@ -194,7 +218,7 @@
 @container ritc (max-width: 608px) { .ritc-opts { grid-template-columns: 1fr; } }
 .ritc-opt {
   position: relative; display: flex; align-items: center; justify-content: center; min-height: 52px;
-  padding: 8px; border: 1px solid var(--ritc-grid); border-radius: 8px; background: #FFFFFF;
+  padding: 8px; border: 1px solid var(--ritc-line); border-radius: var(--ritc-r-sm); background: #FFFFFF;
   font-size: 13px; line-height: 1.25; text-align: center; color: var(--ritc-ink); cursor: pointer;
 }
 @container ritc (max-width: 608px) { .ritc-opt { min-height: 44px; justify-content: flex-start; text-align: left; padding: 8px 12px; } }
@@ -221,7 +245,7 @@
 .ritc-cta { margin-top: 18px; padding: 12px 26px; font-size: 16px; }
 .ritc-dialog {
   width: min(640px, calc(100vw - 32px)); max-height: min(92vh, 760px); margin: auto;
-  padding: 20px 24px 18px; border: 0; border-radius: 16px; background: var(--ritc-surface);
+  padding: 20px 24px 18px; border: 0; border-radius: var(--ritc-r-lg); background: var(--ritc-surface);
   color: var(--ritc-ink); font: inherit; font-size: 16px; line-height: 1.45;
   box-shadow: 0 20px 60px rgba(35, 31, 32, .3); overflow-y: auto;
 }
@@ -234,15 +258,15 @@
   .ritc-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; padding: 16px 16px 14px; }
 }
 .ritc-dlg-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.ritc-dlg-title { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ritc-purple); }
+.ritc-dlg-title { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; color: var(--ritc-purple); }
 .ritc-dlg-close {
-  width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  width: 44px; height: 44px; margin: -4px -8px -4px 0; padding: 0; border: 0; border-radius: 50%; background: transparent;
   font: inherit; font-size: 26px; line-height: 1; color: var(--ritc-ink-2); cursor: pointer;
 }
 .ritc-dlg-close:hover { background: var(--ritc-surface-2); }
 .ritc-dlg-close:focus-visible, .ritc-dlg-opt:has(input:focus-visible) { outline: 3px solid var(--ritc-purple); outline-offset: 2px; }
-.ritc-dlg-bar { height: 6px; border-radius: 3px; background: var(--ritc-grid); overflow: hidden; }
-.ritc-dlg-bar-fill { height: 100%; width: 0; background: var(--ritc-purple); border-radius: 3px; transition: width .25s; }
+.ritc-dlg-bar { height: 6px; border-radius: var(--ritc-r-pill); background: var(--ritc-grid); overflow: hidden; }
+.ritc-dlg-bar-fill { height: 100%; width: 0; background: var(--ritc-purple); border-radius: var(--ritc-r-pill); transition: width .25s; }
 .ritc-dlg-count { font-size: 13px; color: var(--ritc-ink-2); margin: 6px 0 18px; font-variant-numeric: tabular-nums; }
 .ritc-dlg-stage { min-height: 380px; }
 .ritc-dlg-at-intro .ritc-dlg-stage { min-height: 0; }
@@ -258,9 +282,8 @@
 .ritc-dlg-opts { display: flex; flex-direction: column; gap: 8px; }
 .ritc-dlg-opt {
   position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; margin: 0;
-  padding: 10px 14px; border: 1px solid var(--ritc-grid); border-radius: 10px; background: #FFFFFF;
+  padding: 10px 14px; border: 1px solid var(--ritc-line); border-radius: var(--ritc-r-sm); background: #FFFFFF;
   font: inherit; font-size: 16px; color: var(--ritc-ink); text-align: left; cursor: pointer;
-  transition: background-color .12s, border-color .12s;
 }
 .ritc-dlg-opt:hover { border-color: var(--ritc-purple); }
 .ritc-dlg-opt.ritc-checked, .ritc-dlg-opt:has(input:checked) {
@@ -272,7 +295,7 @@
 }
 .ritc-dlg-key {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px;
-  border: 1px solid currentColor; border-radius: 6px; font-size: 12px; font-weight: 600; opacity: .55;
+  border: 1px solid currentColor; border-radius: var(--ritc-r-sm); font-size: 12px; font-weight: 600; opacity: .55;
 }
 @media (hover: none) { .ritc-dlg-key { display: none; } }   /* number-key hints only where there is a keyboard */
 .ritc-dlg-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 18px; }

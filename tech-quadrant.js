@@ -594,7 +594,7 @@
       dlg.setAttribute("aria-labelledby", uid + "-dlg-title");
       dlg.setAttribute("closedby", "any");   // Esc, the back gesture, and a click on the backdrop close it
       var top = el("div", "ritc-dlg-top");
-      var dTitle = el("p", "ritc-dlg-title", "Where do you fall?"); dTitle.id = uid + "-dlg-title";
+      var dTitle = el("h1", "ritc-dlg-title", "Where do you fall?");   // a modal's own top heading dTitle.id = uid + "-dlg-title";
       var closeBtn = el("button", "ritc-dlg-close", "×"); closeBtn.type = "button";
       closeBtn.setAttribute("aria-label", "Close survey");
       top.appendChild(dTitle); top.appendChild(closeBtn);
@@ -753,6 +753,10 @@
         info.appendChild(el("p", "ritc-info-about", qi.about));
         return;
       }
+      // Before a result, a short guide to reading the chart fills the panel.
+      if (!state.result) info.appendChild(el("p", "ritc-info-guide",
+        "Further right means more tech burden; higher up means more tech empowerment. " +
+        "The dashed lines are the U.S. averages, so each group is above or below average on each."));
       info.appendChild(el("p", "ritc-info-hint", state.result
         ? "Select a group to compare it with yours."
         : mode === "lightbox"
