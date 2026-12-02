@@ -36,19 +36,19 @@
        &stop=N leaves the lightbox open at statement N (0 = intro screen); &card=1 shows the share image. -->
   <script>
     window.addEventListener("load", function () {
-      var m = location.search.match(/[?&]demo=([0-9,]+)/);
-      if (!m) return;
-      var v = m[1].split(",").map(Number);
-      var stopM = location.search.match(/[?&]stop=(\d+)/), stop = stopM ? +stopM[1] : null;
+      var params = new URLSearchParams(location.search), demo = params.get("demo");
+      if (!demo || !/^[0-9,]+$/.test(demo)) return;
+      var v = demo.split(",").map(Number);
+      var stop = /^\d+$/.test(params.get("stop") || "") ? +params.get("stop") : null;
       document.querySelector(".ritc-cta").click();
-      if (/[?&]stop=0\b/.test(location.search)) return;   // &stop=0: leave the intro screen open
+      if (stop === 0) return;   // &stop=0: leave the intro screen open
       document.querySelector(".ritc-dlg-start").click();
       var i = 0;
       (function step() {
         if (stop !== null && i >= stop - 1) return;
         if (i >= 12) {
           document.querySelector(".ritc-dlg-go").click();
-          if (/[?&]card=1/.test(location.search)) setTimeout(function () {
+          if (params.get("card") === "1") setTimeout(function () {
             var src = document.querySelector(".ritc-share-preview").src;
             document.body.innerHTML = '<img src="' + src + '" style="display:block;width:1200px;height:675px">';
           }, 800);

@@ -15,7 +15,7 @@
   "use strict";
 
   var SVG_NS = "http://www.w3.org/2000/svg";
-  var QUAD_ORDER = ["Tech empowered", "Tech conflicted", "Tech burdened", "Tech unaffected"];
+  var QUAD_ORDER = ["Tech empowered", "Tech conflicted", "Tech burdened", "Less affected"];
   // DRAFT COPY: for review by the authors before publication.
   var QUAD_INFO = {
     "Tech empowered": {
@@ -36,8 +36,8 @@
       about: "They experience technological complexity mainly as a source of fragility, isolation, and confusion, with fewer offsetting benefits.",
       you: "You experience technological complexity mainly as a source of fragility, isolation, and confusion, with fewer offsetting benefits."
     },
-    "Tech unaffected": {
-      key: "unaffected", corner: "bl",
+    "Less affected": {
+      key: "less-affected", corner: "bl",
       summary: "Below average on both tech empowerment and tech burden.",
       about: "Technology’s promises and its costs both register less strongly for them than for most Americans.",
       you: "Technology’s promises and its costs both register less strongly for you than for most Americans."
@@ -46,8 +46,8 @@
 
   // Keep in sync with the --ritc-* custom properties in tech-quadrant.css
   var COLORS = { "Tech empowered": "#2C7FB8", "Tech conflicted": "#E3A21A", "Tech burdened": "#9E1F63",
-                 "Tech unaffected": "#8A9099", purple: "#4E2A84", ink: "#231F20", ink2: "#565759",
-                 muted: "#808285", grid: "#E7E5EC" };
+                 "Less affected": "#8A9099", purple: "#4E2A84", ink: "#231F20", ink2: "#565759",
+                 muted: "#6B6E72", grid: "#E7E5EC" };
 
   function statLine(which, p) { return "More tech-" + which + " than " + fmtShare(p) + " of U.S. adults"; }
 
@@ -71,7 +71,7 @@
     if (b < 0 && e >= 0) return "Tech empowered";
     if (b >= 0 && e >= 0) return "Tech conflicted";
     if (b >= 0 && e < 0) return "Tech burdened";
-    return "Tech unaffected";
+    return "Less affected";
   }
 
   // Weighted share of U.S. adults scoring below z (ties count half).
@@ -123,9 +123,10 @@
     for (var i = 0; i < 6; i++) { state.answers.burden.push(null); state.answers.empowerment.push(null); }
 
     root.classList.add("ritc-root");
-    root.innerHTML = "";
-    // Question layout: "inline" (all 12 on the page) or "lightbox" (one at a time in a dialog).
-    var mode = root.getAttribute("data-ritc-quiz") === "lightbox" &&
+    root.replaceChildren();
+    // Question layout: "lightbox" (one statement at a time in a dialog; the default) or "inline"
+    // (all 12 on the page; opt in with data-ritc-quiz="inline"). Browsers without <dialog> get inline.
+    var mode = root.getAttribute("data-ritc-quiz") !== "inline" &&
                typeof window.HTMLDialogElement === "function" &&
                typeof document.createElement("dialog").showModal === "function" ? "lightbox" : "inline";
     root.classList.add("ritc-mode-" + mode);
@@ -165,7 +166,7 @@
       "Tech empowered": [sx(DOM.x[0]), sy(DOM.y[1]), x0 - sx(DOM.x[0]), y0 - sy(DOM.y[1])],
       "Tech conflicted": [x0, sy(DOM.y[1]), sx(DOM.x[1]) - x0, y0 - sy(DOM.y[1])],
       "Tech burdened": [x0, y0, sx(DOM.x[1]) - x0, sy(DOM.y[0]) - y0],
-      "Tech unaffected": [sx(DOM.x[0]), y0, x0 - sx(DOM.x[0]), sy(DOM.y[0]) - y0]
+      "Less affected": [sx(DOM.x[0]), y0, x0 - sx(DOM.x[0]), sy(DOM.y[0]) - y0]
     };
 
     // quadrant hit areas (behind points so tints sit under the dots)
@@ -257,13 +258,6 @@
       legend.appendChild(b);
     });
     side.appendChild(legend);
-    if (mode === "lightbox") {
-      var cta2 = el("button", "ritc-btn ritc-btn-primary ritc-cta-side", "Take the survey");
-      cta2.type = "button";
-      cta2.addEventListener("click", function () { openDialog(); });
-      ctas.push(cta2);
-      side.appendChild(cta2);
-    }
     var info = el("div", "ritc-info");
     info.setAttribute("aria-live", "polite");
     side.appendChild(info);
@@ -278,7 +272,7 @@
       "The groups are a descriptive shorthand: the dividing lines are the national averages, and many people sit close to them."));
 
     // ---- Quiz: inline layout ----
-    var quiz = null, submit = null, progress = null;
+    var quiz = null, progress = null, quizMsg = null;
     if (mode === "inline") {
       quiz = el("form", "ritc-quiz");
       quiz.setAttribute("novalidate", "");
@@ -317,13 +311,15 @@
         quiz.appendChild(sec);
       });
       var actions = el("div", "ritc-actions");
-      submit = el("button", "ritc-btn ritc-btn-primary", "See where you fall");
-      submit.type = "submit";
+      var submit = el("button", "ritc-btn ritc-btn-primary", "See where you fall");
+      submit.type = "submit";   // stays enabled: a too-early submit explains what is missing
       progress = el("p", "ritc-progress");
-      progress.setAttribute("aria-live", "polite");
       actions.appendChild(submit);
       actions.appendChild(progress);
       quiz.appendChild(actions);
+      quizMsg = el("p", "ritc-quiz-msg");
+      quizMsg.setAttribute("aria-live", "polite");
+      quiz.appendChild(quizMsg);
       root.appendChild(quiz);
     }
 
@@ -335,19 +331,33 @@
       return answeredCount("burden") >= data.scale.min_answered &&
              answeredCount("empowerment") >= data.scale.min_answered;
     }
+    // The first unanswered statement in a set that is still short of the minimum, or null.
+    function firstShort() {
+      var blocks = ["burden", "empowerment"];
+      for (var b = 0; b < blocks.length; b++) {
+        if (answeredCount(blocks[b]) < data.scale.min_answered) {
+          return { block: blocks[b], idx: state.answers[blocks[b]].indexOf(null) };
+        }
+      }
+      return null;
+    }
     function updateProgress() {
-      if (!submit) return;
+      if (!progress) return;
       var nb = answeredCount("burden"), ne = answeredCount("empowerment");
       var ok = enoughAnswered();
-      submit.disabled = !ok;
       progress.textContent = (nb + ne) + " of 12 answered" +
         (ok ? "" : ". Answer at least " + data.scale.min_answered + " statements in each set to see your result.");
+      if (ok) quizMsg.textContent = "";
     }
     updateProgress();
 
     if (quiz) quiz.addEventListener("submit", function (ev) {
       ev.preventDefault();
-      finish();
+      if (finish()) return;
+      quizMsg.textContent = "To see where you fall, answer at least " + data.scale.min_answered +
+        " statements in each set of six.";
+      var s = firstShort();
+      quiz.querySelector('input[name="' + uid + "-" + data.items[s.block][s.idx].id + '"]').focus();
     });
 
     // Score the answers and show the result on the chart and in the side panel.
@@ -387,7 +397,7 @@
 
     // Callout box beside the user's dot: "You are <group>" plus both percentiles.
     function drawCallout(cx, cy, r) {
-      while (gCall.firstChild) gCall.removeChild(gCall.firstChild);
+      gCall.replaceChildren();
       var bw = 352, bh = 104, gap = 22;
       var right = cx < (sx(DOM.x[0]) + sx(DOM.x[1])) / 2;      // box on the roomier side
       var bx = right ? cx + gap : cx - gap - bw;
@@ -503,92 +513,52 @@
       var box = el("div", "ritc-share");
       box.appendChild(el("p", "ritc-share-title", "Share your result"));
       var img = el("img", "ritc-share-preview");
-      img.alt = "Image of your result: " + shareText(r);
+      img.alt = "Your result: " + shareText(r);
       box.appendChild(img);
       var row = el("div", "ritc-share-row");
       var text = shareText(r), url = shareUrl();
       var fileName = "tech-" + QUAD_INFO[r.q].key + ".png";
-      var btnShare = el("button", "ritc-btn ritc-btn-primary", "Share image");
-      btnShare.type = "button"; btnShare.hidden = true;
-      var btnDl = el("a", "ritc-btn ritc-btn-secondary", "Download image");
+      // One share action: the device share sheet where there is one (phones, Safari),
+      // else copy the image to paste into a post, else download it.
+      var btnShare = el("button", "ritc-btn ritc-btn-primary", "Share your result");
+      btnShare.type = "button";
+      var btnDl = el("a", "ritc-link", "Download image");
       btnDl.setAttribute("download", fileName);
-      var btnCopy = el("button", "ritc-btn ritc-btn-secondary", "Copy image");
-      btnCopy.type = "button"; btnCopy.hidden = true;
-      row.appendChild(btnShare); row.appendChild(btnCopy); row.appendChild(btnDl);
+      row.appendChild(btnShare); row.appendChild(btnDl);
       box.appendChild(row);
       var note = el("p", "ritc-share-note");
       note.setAttribute("aria-live", "polite");
-      var links = el("p", "ritc-share-links");
-      links.appendChild(document.createTextNode("Or post a link: "));
-      [["Bluesky", "https://bsky.app/intent/compose?text=" + encodeURIComponent(text + " " + url)],
-       ["X", "https://twitter.com/intent/tweet?text=" + encodeURIComponent(text) + "&url=" + encodeURIComponent(url)],
-       ["LinkedIn", "https://www.linkedin.com/sharing/share-offsite/?url=" + encodeURIComponent(url)],
-       ["Facebook", "https://www.facebook.com/sharer/sharer.php?u=" + encodeURIComponent(url)]
-      ].forEach(function (s, k) {
-        if (k) links.appendChild(document.createTextNode(" · "));
-        var a = el("a", "ritc-link", s[0]); a.href = s[1]; a.target = "_blank"; a.rel = "noopener noreferrer";
-        // Bluesky and X accept a pasted image in their web composers: copy the image
-        // first, then open the pre-filled post. (Share links cannot attach images.)
-        if (s[0] === "Bluesky" || s[0] === "X") {
-          a.addEventListener("click", function (ev) {
-            if (!canCopy || !shareBlob) return;           // plain link
-            ev.preventDefault();
-            // Copy while this page still has focus (Chrome requires it), then open the post.
-            copyImage().then(function () {
-              openPost(s[0], s[1], "Image copied. Paste it into your " + s[0] + " post (⌘V on Mac, Ctrl+V on Windows).");
-            }, function () {
-              openPost(s[0], s[1], "Your browser didn’t allow copying the image. Use Download image and attach it to your post.");
-            });
-          });
-        }
-        links.appendChild(a);
-      });
-      box.appendChild(links);
       box.appendChild(note);
-      var shareBlob = null;
+      var shareBlob = null, file = null;
       var canCopy = !!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem && window.isSecureContext);
-      // Open the composer; if a popup blocker stops it, offer the link in the note instead.
-      function openPost(name, href, msg) {
-        var win = window.open(href, "_blank");
-        if (win) win.opener = null;
-        note.textContent = msg + (win ? "" : " ");
-        if (!win) {
-          var a2 = el("a", "ritc-link", "Open " + name);
-          a2.href = href; a2.target = "_blank"; a2.rel = "noopener noreferrer";
-          note.appendChild(a2);
+      btnShare.addEventListener("click", function () {
+        if (!shareBlob) return;
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: "Where do you fall?", text: text + " " + url })
+            .catch(function () { /* user cancelled */ });
+        } else if (canCopy) {
+          navigator.clipboard.write([new window.ClipboardItem({ "image/png": shareBlob })]).then(function () {
+            note.textContent = "Image copied. Paste it into a post or message.";
+          }, function () {
+            note.textContent = "Your browser didn’t allow copying the image. Use Download image instead.";
+          });
+        } else {
+          btnDl.click();
+          note.textContent = "Image downloaded. Attach it to a post or message.";
         }
-      }
-      function copyImage() {
-        return navigator.clipboard.write([new window.ClipboardItem({ "image/png": shareBlob })]);
-      }
-      btnCopy.addEventListener("click", function () {
-        copyImage().then(function () {
-          note.textContent = "Image copied. Paste it into a post or message.";
-        }, function () {
-          note.textContent = "Your browser didn’t allow copying the image. Use Download image instead.";
-        });
       });
       buildShareImage(r).then(function (blob) {
-        if (!blob) return;
+        if (!blob) { box.hidden = true; return; }
         shareBlob = blob;
-        if (canCopy) btnCopy.hidden = false;
         var objUrl = URL.createObjectURL(blob);
         img.src = objUrl; btnDl.href = objUrl;
-        var file = null;
         try { file = new File([blob], fileName, { type: "image/png" }); } catch (e) { file = null; }
-        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
-          btnShare.hidden = false;
-          btnShare.addEventListener("click", function () {
-            navigator.share({ files: [file], title: "Where do you fall?", text: text + " " + url })
-              .catch(function () { /* user cancelled */ });
-          });
-        }
       });
       return box;
     }
 
     function renderResult() {
-      resultBox.innerHTML = "";
+      resultBox.replaceChildren();
       resultBox.hidden = false;
       var r = state.result, ri = QUAD_INFO[r.q];
       resultBox.appendChild(el("p", "ritc-info-kicker", "Your result"));
@@ -619,13 +589,14 @@
       ["burden", "empowerment"].forEach(function (block) {
         data.items[block].forEach(function (item, idx) { steps.push({ block: block, idx: idx, item: item }); });
       });
-      var cur = 0, advanceTimer = null, savedOverflow = "";
+      var cur = 0, advanceTimer = null, arrowPick = false;
       dlg = el("dialog", "ritc-dialog");
       dlg.setAttribute("aria-labelledby", uid + "-dlg-title");
+      dlg.setAttribute("closedby", "any");   // Esc, the back gesture, and a click on the backdrop close it
       var top = el("div", "ritc-dlg-top");
       var dTitle = el("p", "ritc-dlg-title", "Where do you fall?"); dTitle.id = uid + "-dlg-title";
-      var closeBtn = el("button", "ritc-dlg-close"); closeBtn.type = "button";
-      closeBtn.setAttribute("aria-label", "Close survey"); closeBtn.innerHTML = "&times;";
+      var closeBtn = el("button", "ritc-dlg-close", "×"); closeBtn.type = "button";
+      closeBtn.setAttribute("aria-label", "Close survey");
       top.appendChild(dTitle); top.appendChild(closeBtn);
       var bar = el("div", "ritc-dlg-bar"); var barFill = el("div", "ritc-dlg-bar-fill"); bar.appendChild(barFill);
       bar.setAttribute("aria-hidden", "true");
@@ -644,7 +615,7 @@
 
       function render() {
         clearTimeout(advanceTimer);
-        stage.innerHTML = "";
+        stage.replaceChildren();
         dlg.classList.toggle("ritc-dlg-at-intro", cur < 0);
         if (cur < 0) {                                   // intro screen
           barFill.style.width = "0%";
@@ -654,7 +625,7 @@
           ih.tabIndex = -1; stage.appendChild(ih);
           stage.appendChild(el("p", "ritc-dlg-sub",
             "For each statement about technology in daily life, say how much you agree. " +
-            "Then see where you fall among " + data.meta.n.toLocaleString("en-US") + " U.S. adults we surveyed."));
+            "Choosing an answer moves you to the next statement. Then see where you fall among " + data.meta.n.toLocaleString("en-US") + " U.S. adults we surveyed."));
           var startBtn = el("button", "ritc-btn ritc-btn-primary ritc-dlg-start", "Start");
           startBtn.type = "button";
           startBtn.addEventListener("click", function () { cur = 0; render(); });
@@ -674,9 +645,15 @@
             ? "You answered " + answeredTotal() + " of 12 statements."
             : "To place you on the chart, answer at least " + data.scale.min_answered +
               " statements in each set of six. Use Back to return to the ones you skipped."));
-          var go = el("button", "ritc-btn ritc-btn-primary ritc-dlg-go", "See where you fall");
-          go.type = "button"; go.disabled = !ok;
-          go.addEventListener("click", function () { closeDialog(); finish(); });
+          var go = el("button", "ritc-btn ritc-btn-primary ritc-dlg-go",
+                      ok ? "See where you fall" : "Go to a skipped statement");
+          go.type = "button";
+          go.addEventListener("click", function () {
+            if (enoughAnswered()) { closeDialog(); finish(); return; }
+            var s = firstShort();
+            cur = (s.block === "burden" ? 0 : data.items.burden.length) + s.idx;
+            render();
+          });
           stage.appendChild(go);
           next.hidden = true;
           h.focus();
@@ -688,61 +665,85 @@
         if (st.idx === 0) stage.appendChild(el("p", "ritc-dlg-intro", data.intros[st.block]));
         else stage.appendChild(el("p", "ritc-dlg-intro ritc-dlg-intro-quiet",
           st.block === "burden" ? "Potential challenges" : "Potential benefits"));
-        stage.appendChild(el("p", "ritc-dlg-stem", data.stem));
-        var stmt = el("p", "ritc-dlg-statement", st.item.text);
-        stmt.id = uid + "-stmt"; stmt.tabIndex = -1;
-        stage.appendChild(stmt);
+        // Native radios in a fieldset: one Tab stop, arrow keys move the choice, the statement is the legend.
+        var fs = el("fieldset", "ritc-dlg-item");
+        var lg = el("legend", "ritc-dlg-legend");
+        lg.appendChild(el("span", "ritc-dlg-stem", data.stem));
+        var stmt = el("span", "ritc-dlg-statement", st.item.text);
+        stmt.tabIndex = -1;
+        lg.appendChild(stmt);
+        fs.appendChild(lg);
         var group = el("div", "ritc-dlg-opts");
-        group.setAttribute("role", "radiogroup");
-        group.setAttribute("aria-labelledby", uid + "-stmt");
         data.scale.labels.forEach(function (lab, k) {
-          var b = el("button", "ritc-dlg-opt");
-          b.type = "button";
-          b.setAttribute("role", "radio");
-          b.setAttribute("aria-checked", val === k + 1 ? "true" : "false");
-          b.appendChild(el("span", "ritc-dlg-key", String(k + 1)));
-          b.appendChild(el("span", null, lab));
-          b.addEventListener("click", function () { choose(k + 1); });
-          group.appendChild(b);
+          var id = uid + "-dlg-" + (k + 1);
+          var opt = el("label", "ritc-dlg-opt" + (val === k + 1 ? " ritc-checked" : ""));
+          opt.setAttribute("for", id);
+          var inp = el("input");
+          inp.type = "radio"; inp.name = uid + "-dlg"; inp.id = id; inp.value = String(k + 1);
+          inp.checked = val === k + 1;
+          // A click, tap, Space or number key answers and moves on; arrow keys only move the choice.
+          inp.addEventListener("change", function () { choose(k + 1, !arrowPick); arrowPick = false; });
+          opt.appendChild(inp);
+          var key = el("span", "ritc-dlg-key", String(k + 1)); key.setAttribute("aria-hidden", "true");
+          opt.appendChild(key);
+          opt.appendChild(el("span", null, lab));
+          group.appendChild(opt);
         });
-        stage.appendChild(group);
+        group.addEventListener("pointerdown", function () { arrowPick = false; });
+        group.addEventListener("keydown", function (ev) {
+          if (ev.key.indexOf("Arrow") === 0) arrowPick = true;
+          else if (ev.key === "Enter" && state.answers[st.block][st.idx]) { ev.preventDefault(); cur++; render(); }
+        });
+        fs.appendChild(group);
+        stage.appendChild(fs);
         next.textContent = val ? "Next" : "Skip";
         stmt.focus();
       }
 
-      function choose(v) {
+      function choose(v, advance) {
         var st = steps[cur];
         state.answers[st.block][st.idx] = v;
-        var btns = stage.querySelectorAll(".ritc-dlg-opt");
-        for (var i = 0; i < btns.length; i++) btns[i].setAttribute("aria-checked", i === v - 1 ? "true" : "false");
+        var opts = stage.querySelectorAll(".ritc-dlg-opt");
+        for (var i = 0; i < opts.length; i++) {
+          opts[i].classList.toggle("ritc-checked", i === v - 1);   // class fallback for browsers without :has()
+          opts[i].querySelector("input").checked = i === v - 1;
+        }
         next.textContent = "Next";
         clearTimeout(advanceTimer);
-        advanceTimer = setTimeout(function () { cur++; render(); }, prefersReducedMotion() ? 0 : 260);
+        if (advance) advanceTimer = setTimeout(function () { cur++; render(); }, prefersReducedMotion() ? 0 : 260);
       }
 
       back.addEventListener("click", function () { if (cur > 0) { cur--; render(); } });
       next.addEventListener("click", function () { cur++; render(); });
       closeBtn.addEventListener("click", closeDialog);
-      dlg.addEventListener("click", function (ev) { if (ev.target === dlg) closeDialog(); });   // backdrop
-      dlg.addEventListener("close", function () { document.documentElement.style.overflow = savedOverflow; });
+      dlg.addEventListener("close", function () { clearTimeout(advanceTimer); });
+      // closedby="any" handles backdrop clicks natively. Where it is missing (Safari), test where the
+      // press and the release land: the dialog is also the click target for its own padding.
+      if (!("closedBy" in window.HTMLDialogElement.prototype)) {
+        var outside = function (ev) {
+          var b = dlg.getBoundingClientRect();
+          return ev.clientX < b.left || ev.clientX > b.right || ev.clientY < b.top || ev.clientY > b.bottom;
+        };
+        var pressedOutside = false;
+        dlg.addEventListener("pointerdown", function (ev) { pressedOutside = outside(ev); });
+        dlg.addEventListener("pointerup", function (ev) { if (pressedOutside && outside(ev)) closeDialog(); });
+      }
       dlg.addEventListener("keydown", function (ev) {
         if (cur < 0 || cur >= steps.length || ev.altKey || ev.ctrlKey || ev.metaKey) return;
         var n = parseInt(ev.key, 10);
-        if (n >= 1 && n <= 5) { ev.preventDefault(); choose(n); }
+        if (n >= 1 && n <= 5) { ev.preventDefault(); choose(n, true); }
       });
 
       function closeDialog() { clearTimeout(advanceTimer); if (dlg.open) dlg.close(); }
       openDialog = function (start) {
         cur = typeof start === "number" ? start : -1;   // default: the intro screen
-        savedOverflow = document.documentElement.style.overflow;
-        document.documentElement.style.overflow = "hidden";   // stop the page scrolling behind the dialog
-        dlg.showModal();
+        dlg.showModal();   // page scroll behind it is contained in CSS (overscroll-behavior)
         render();
       };
     })();
 
     function renderInfo() {
-      info.innerHTML = "";
+      info.replaceChildren();
       var q = state.focus;
       if (q) {
         var qi = QUAD_INFO[q];
@@ -753,10 +754,10 @@
         return;
       }
       info.appendChild(el("p", "ritc-info-hint", state.result
-        ? "Hover over or select a group to compare it with yours."
+        ? "Select a group to compare it with yours."
         : mode === "lightbox"
-          ? "Hover over or select a group to learn more. Then take the survey to add yourself to the chart."
-          : "Hover over or select a group to learn more. Then answer the questions below to add yourself to the chart."));
+          ? "Select a group to read about it. Then take the survey to add yourself to the chart."
+          : "Select a group to read about it. Then answer the questions below to add yourself to the chart."));
     }
 
     function setFocus(q, fromClick) {

@@ -26,7 +26,7 @@
   <main class="py-10">
 
     <!-- ===== Custom HTML block for Craft ===== -->
-    <div data-ritc-mount data-share-url="https://alexanderfurnas.com/where-do-you-fall-prototype/"></div>
+    <div data-ritc-mount data-ritc-quiz="inline" data-share-url="https://alexanderfurnas.com/where-do-you-fall-prototype/"></div>
     <!-- ======================================= -->
 
   </main>
@@ -36,16 +36,16 @@
        empowerment 1-6; use 0 to skip one) and submits, for screenshots and QA. -->
   <script>
     window.addEventListener("load", function () {
-      var m = location.search.match(/[?&]demo=([0-9,]+)/);
-      if (!m) return;
-      var v = m[1].split(",").map(Number);
+      var params = new URLSearchParams(location.search), demo = params.get("demo");
+      if (!demo || !/^[0-9,]+$/.test(demo)) return;
+      var v = demo.split(",").map(Number);
       var fs = document.querySelectorAll(".ritc-item");
       fs.forEach(function (f, i) {
         if (v[i] > 0) { var inp = f.querySelectorAll("input")[v[i] - 1]; inp.checked = true; inp.dispatchEvent(new Event("change")); }
       });
       document.querySelector(".ritc-quiz").requestSubmit();
       // ?demo=...&card=1 shows the generated share image at full size
-      if (/[?&]card=1/.test(location.search)) setTimeout(function () {
+      if (params.get("card") === "1") setTimeout(function () {
         var src = document.querySelector(".ritc-share-preview").src;
         document.body.innerHTML = '<img src="' + src + '" style="display:block;width:1200px;height:675px">';
       }, 800);
